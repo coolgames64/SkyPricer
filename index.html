@@ -113,7 +113,7 @@
   .res-count .t{color:var(--muted);font-size:14px}
   .res-ctrls{display:flex;flex-wrap:wrap;gap:10px}
 
-  .card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:20px 22px;margin-bottom:12px;cursor:pointer;transition:.2s}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:20px 22px;margin-bottom:12px;transition:.2s}
   .card:hover{border-color:rgba(37,99,235,.3);box-shadow:0 14px 30px -20px rgba(37,99,235,.5)}
   .card .top{display:flex;flex-wrap:wrap;align-items:center;gap:18px}
   .al{display:flex;align-items:center;gap:11px;width:190px;flex:none}
@@ -141,9 +141,17 @@
   .price .orig{font-family:var(--mono);font-size:13px;color:var(--muted);text-decoration:line-through}
   .price .big{font-family:var(--serif);font-size:34px;font-weight:700;color:var(--primary);line-height:1}
   .price .pp{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:3px}
-  .price .book{border:0;border-radius:11px;background:var(--primary);color:#fff;font:inherit;font-weight:600;font-size:14px;padding:9px 18px;display:flex;align-items:center;gap:5px;cursor:pointer;box-shadow:0 8px 18px -8px rgba(37,99,235,.6);transition:.15s}
+  .price .bookwrap{position:relative}
+  .price .book{border:0;border-radius:11px;background:var(--primary);color:#fff;font:inherit;font-weight:600;font-size:14px;padding:9px 16px;display:flex;align-items:center;gap:6px;cursor:pointer;box-shadow:0 8px 18px -8px rgba(37,99,235,.6);transition:.15s}
   .price .book:hover{background:var(--primary-d)}
-  .price .book svg{width:15px;height:15px}
+  .price .book svg{width:14px;height:14px}
+  .bookmenu{position:absolute;right:0;top:calc(100% + 6px);width:210px;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 18px 40px -12px rgba(15,40,90,.32);padding:6px;z-index:50;display:none;text-align:left}
+  .bookmenu.show{display:block;animation:fin .14s ease}
+  .bopt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:9px;cursor:pointer;font-size:14px;color:var(--fg)}
+  .bopt:hover{background:var(--soft)}
+  .bopt b{font-weight:600;color:var(--muted);font-size:12.5px;margin-left:4px}
+  .bopt .rg{font-size:11px;font-weight:600;color:var(--primary);background:rgba(37,99,235,.1);padding:2px 7px;border-radius:999px}
+  .bopt .rg.intl{color:var(--accent);background:rgba(245,158,11,.12)}
   .tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
   .tag{font-size:12px;font-weight:600;padding:4px 11px;border-radius:999px;display:inline-flex;align-items:center;gap:5px}
   .tag svg{width:13px;height:13px}
@@ -330,6 +338,7 @@ const I = {
   clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   star:'<svg viewBox="0 0 24 24" class="star"><path d="M12 2l3 6.5 7 .8-5 4.8 1.3 7L12 18l-6.3 3.1L7 14l-5-4.8 7-.8z"/></svg>',
   arr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
   layers:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 17l9 5 9-5"/></svg>',
   wallet:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 12h.01"/></svg>',
 };
@@ -361,20 +370,22 @@ function generateFlights({from,to,cabinClass}){
   }
   return out;
 }
-/* Booking provider. Trip.com is blocked on mainland-China networks, so the
-   default is Ctrip (携程), which loads in China. If you're ever on an
-   international connection and prefer Trip.com's English site, change
-   BOOKING to "trip". */
-const BOOKING="ctrip"; // "ctrip" | "trip"
-function bookUrl(f){
+/* Booking providers — each flight links out to all three so people can pick
+   the platform they prefer. Ctrip (携程) and Qunar (去哪儿) load in mainland
+   China; Trip.com is the English/international site (often blocked in China). */
+function bookUrl(f,provider){
   const d=state.depart||new Date().toISOString().split("T")[0];
-  if(BOOKING==="trip"){
+  const F=f.from,T=f.to;
+  if(provider==="trip"){
     const c=f.cabin_class==="first"?"F":f.cabin_class==="business"?"C":f.cabin_class==="premium_economy"?"S":"Y";
-    return "https://www.trip.com/flights/search?flightType=ow&dcity="+f.from+"&acity="+f.to+"&ddate="+d+"&adult=1&child=0&infant=0&cabin="+c+"&curr=USD";
+    return "https://www.trip.com/flights/search?flightType=ow&dcity="+F+"&acity="+T+"&ddate="+d+"&adult=1&child=0&infant=0&cabin="+c+"&curr=USD";
   }
-  // Ctrip (携程) — reliable in mainland China
+  if(provider==="qunar"){
+    return "https://flight.qunar.com/site/oneway_list_inter.htm?searchDepartureAirport="+F+"&searchArrivalAirport="+T+"&searchDepartureTime="+d+"&fromCode="+F+"&toCode="+T;
+  }
+  // Ctrip (携程)
   const cab=f.cabin_class==="first"?"f":f.cabin_class==="business"?"c":f.cabin_class==="premium_economy"?"s":"y";
-  return "https://flights.ctrip.com/online/list/oneway-"+f.from.toLowerCase()+"-"+f.to.toLowerCase()+"?depdate="+d+"&cabin="+cab+"&adult=1&child=0&infant=0";
+  return "https://flights.ctrip.com/online/list/oneway-"+F.toLowerCase()+"-"+T.toLowerCase()+"?depdate="+d+"&cabin="+cab+"&adult=1&child=0&infant=0";
 }
 
 /* ---------- Inline destination artwork (SVG, no external images) ---------- */
@@ -453,6 +464,16 @@ $("#stops").addEventListener("click",e=>{const b=e.target.closest("button");if(!
 $("#sort").onchange=e=>{state.sort=e.target.value;render();};
 $("#go").onclick=runSearch;
 
+/* Booking dropdown: open the menu, pick a provider, close on outside click */
+function closeMenus(){document.querySelectorAll(".bookmenu.show").forEach(m=>m.classList.remove("show"));}
+document.addEventListener("click",closeMenus);
+$("#list").addEventListener("click",e=>{
+  const opt=e.target.closest(".bopt");
+  if(opt){e.preventDefault();e.stopPropagation();const card=opt.closest(".card");const f=state.rendered[+card.dataset.i];if(f)window.open(bookUrl(f,opt.dataset.p),"_blank","noopener,noreferrer");closeMenus();return;}
+  const btn=e.target.closest(".book");
+  if(btn){e.stopPropagation();const menu=btn.parentElement.querySelector(".bookmenu");const isOpen=menu.classList.contains("show");closeMenus();if(!isOpen)menu.classList.add("show");}
+});
+
 function runSearch(){
   if(!(state.from&&state.to&&state.depart))return;
   $("#goText").textContent="Searching…";$("#go").querySelector("svg").outerHTML='<span class="spin"></span>';$("#go").disabled=true;
@@ -491,7 +512,14 @@ function render(){
         <div class="amen">${amen}</div>
         <div class="price">
           <div class="pwrap">${f.original_price?`<div class="orig">$${f.original_price}</div>`:""}<div class="big">$${f.price}</div><div class="pp">per person</div></div>
-          <button class="book" data-i="${i}">Book Now ${I.arr}</button>
+          <div class="bookwrap">
+            <button class="book">Book Now ${I.chev}</button>
+            <div class="bookmenu">
+              <a class="bopt" data-p="ctrip"><span>Ctrip<b>携程</b></span><span class="rg">中国</span></a>
+              <a class="bopt" data-p="qunar"><span>Qunar<b>去哪儿</b></span><span class="rg">中国</span></a>
+              <a class="bopt" data-p="trip"><span>Trip.com</span><span class="rg intl">Intl</span></a>
+            </div>
+          </div>
         </div>
       </div>
       <div class="tags">
@@ -502,12 +530,7 @@ function render(){
       </div>
     </div>`;
   }).join("");
-  // bind booking -> Trip.com
-  const list=r;
-  $("#list").querySelectorAll(".card").forEach((el,idx)=>{
-    const open=()=>window.open(bookUrl(list[idx]),"_blank","noopener,noreferrer");
-    el.onclick=e=>{open();};
-  });
+  state.rendered=r;
 }
 </script>
 </body>
