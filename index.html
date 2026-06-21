@@ -361,10 +361,20 @@ function generateFlights({from,to,cabinClass}){
   }
   return out;
 }
-function tripUrl(f){
-  const c=f.cabin_class==="first"?"F":f.cabin_class==="business"?"C":f.cabin_class==="premium_economy"?"S":"Y";
+/* Booking provider. Trip.com is blocked on mainland-China networks, so the
+   default is Ctrip (携程), which loads in China. If you're ever on an
+   international connection and prefer Trip.com's English site, change
+   BOOKING to "trip". */
+const BOOKING="ctrip"; // "ctrip" | "trip"
+function bookUrl(f){
   const d=state.depart||new Date().toISOString().split("T")[0];
-  return "https://www.trip.com/flights/search?flightType=ow&dcity="+f.from+"&acity="+f.to+"&ddate="+d+"&adult=1&child=0&infant=0&cabin="+c+"&curr=USD";
+  if(BOOKING==="trip"){
+    const c=f.cabin_class==="first"?"F":f.cabin_class==="business"?"C":f.cabin_class==="premium_economy"?"S":"Y";
+    return "https://www.trip.com/flights/search?flightType=ow&dcity="+f.from+"&acity="+f.to+"&ddate="+d+"&adult=1&child=0&infant=0&cabin="+c+"&curr=USD";
+  }
+  // Ctrip (携程) — reliable in mainland China
+  const cab=f.cabin_class==="first"?"f":f.cabin_class==="business"?"c":f.cabin_class==="premium_economy"?"s":"y";
+  return "https://flights.ctrip.com/online/list/oneway-"+f.from.toLowerCase()+"-"+f.to.toLowerCase()+"?depdate="+d+"&cabin="+cab+"&adult=1&child=0&infant=0";
 }
 
 /* ---------- Inline destination artwork (SVG, no external images) ---------- */
@@ -495,7 +505,7 @@ function render(){
   // bind booking -> Trip.com
   const list=r;
   $("#list").querySelectorAll(".card").forEach((el,idx)=>{
-    const open=()=>window.open(tripUrl(list[idx]),"_blank","noopener,noreferrer");
+    const open=()=>window.open(bookUrl(list[idx]),"_blank","noopener,noreferrer");
     el.onclick=e=>{open();};
   });
 }
